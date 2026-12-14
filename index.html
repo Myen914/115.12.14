@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>雪之林 Yuki no Mori | 高雄 RSSH 校園森林賞雪旅遊團</title>
+  <!-- Google Fonts: Noto Serif TC & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Noto+Serif+TC:wght@500;700;900&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js for WebGL Snow & Interactive Cursor Trail -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- GSAP & ScrollTrigger for One-Shot Continuous Scroll Journey -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    :root {
+      --bg-dark: #07111a;
+      --ice-blue: #a5f3fc;
+      --frost-white: #f0f9ff;
+      --warm-amber: #fbbf24;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--bg-dark);
+      color: var(--frost-white);
+      font-family: 'Noto Sans TC', sans-serif;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .serif {
+      font-family: 'Noto Serif TC', serif;
+    }
+
+    /* Fixed WebGL Snow & Cursor Trail Canvas */
+    #webgl-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 30;
+      pointer-events: none;
+    }
+
+    /* Fixed Parallax Stage for One-Shot Campus -> Snowy Forest Journey */
+    #scenic-stage {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      overflow: hidden;
+      background: linear-gradient(180deg, #0b1c2c 0%, #162e42 50%, #09131d 100%);
+    }
+
+    .scene-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      transition: opacity 0.3s ease-out;
+      will-change: transform, opacity, filter;
+    }
+
+    /* Glassmorphism Cards */
+    .frost-card {
+      background: rgba(11, 26, 40, 0.62);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(186, 230, 253, 0.22);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    }
+
+    .frost-card-hover {
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.35s ease, box-shadow 0.35s ease;
+    }
+    .frost-card-hover:hover {
+      transform: translateY(-6px);
+      border-color: rgba(165, 243, 252, 0.55);
+      box-shadow: 0 25px 60px rgba(8, 145, 178, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #060e16;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e3a52;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #38bdf8;
+    }
+
+    /* Glowing Snow Text */
+    .snow-glow {
+      text-shadow: 0 0 28px rgba(186, 230, 253, 0.45), 0 4px 12px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Journey Progress Indicator */
+    .journey-pill {
+      writing-mode: vertical-rl;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-cyan-500/30 selection:text-cyan-100">
+
+  <!-- WebGL Canvas: 3D Falling Snow + Interactive Cursor Snow Trail -->
+  <canvas id="webgl-canvas"></canvas>
+
+  <!-- Fixed One-Shot Background Stage (From Campus Gate to Deep Snowy Forest) -->
+  <div id="scenic-stage" aria-hidden="true">
+    <!-- Layer 0: Sky & Aurora/Moonlight Gradient -->
+    <div id="layer-sky" class="scene-layer" style="background: radial-gradient(circle at 75% 20%, rgba(186, 230, 253, 0.22) 0%, rgba(15, 38, 58, 0.85) 45%, #060f18 100%);"></div>
+
+    <!-- Layer 1: Hero Initial Forest Atmosphere (Visible on First Screen, fades slightly into Campus walk, then deepens) -->
+    <div id="layer-hero-forest" class="scene-layer opacity-95">
+      <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" class="w-full h-full">
+        <defs>
+          <linearGradient id="mistGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#0b1f30" stop-opacity="0.1"/>
+            <stop offset="70%" stop-color="#16354d" stop-opacity="0.55"/>
+            <stop offset="100%" stop-color="#07111a" stop-opacity="0.95"/>
+          </linearGradient>
+          <linearGradient id="snowSlope" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#cfe8f7" stop-opacity="0.25"/>
+            <stop offset="100%" stop-color="#0b1926" stop-opacity="0.95"/>
+          </linearGradient>
+        </defs>
+        <!-- Distant Misty Mountains -->
+        <path d="M0,560 L220,410 L460,520 L740,360 L1060,490 L1320,380 L1440,450 L1440,900 L0,900 Z" fill="#0f273a" opacity="0.7"/>
+        <!-- Midground Pine Silhouettes with Snow Caps -->
+        <g fill="#0a1d2c" opacity="0.88">
+          <polygon points="120,760 175,460 230,760"/>
+          <polygon points="135,640 175,440 215,640"/>
+          <polygon points="310,780 375,420 440,780"/>
+          <polygon points="1050,780 1120,410 1190,780"/>
+          <polygon points="1260,770 1320,460 1380,770"/>
+        </g>
+        <!-- Snow Caps on Pines -->
+        <g fill="#bae6fd" opacity="0.32">
+          <polygon points="175,440 155,520 175,505 195,520"/>
+          <polygon points="375,420 350,515 375,498 400,515"/>
+          <polygon points="1120,410 1092,510 1120,492 1148,510"/>
+          <polygon points="1320,460 1298,540 1320,526 1342,540"/>
+        </g>
+        <!-- Snow Ground -->
+        <path d="M0,730 Q380,685 760,735 T1440,715 L1440,900 L0,900 Z" fill="url(#snowSlope)"/>
+        <rect width="1440" height="900" fill="url(#mistGrad)"/>
+      </svg>
+    </div>
+
+    <!-- Layer 2: Kaohsiung RSSH Campus Scene (Appears as user begins scrolling from First Screen) -->
+    <div id="layer-campus" class="scene-layer opacity-0 scale-95">
+      <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" class="w-full h-full">
+        <defs>
+          <linearGradient id="campusWarm" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#1e293b" stop-opacity="0.2"/>
+            <stop offset="100%" stop-color="#09131d" stop-opacity="0.92"/>
+          </linearGradient>
+        </defs>
+        <!-- Campus Avenue / Walkway Perspective -->
+        <polygon points="560,900 685,610 755,610 880,900" fill="#1e3548" opacity="0.65"/>
+        <line x1="720" y1="610" x2="720" y2="900" stroke="#7dd3fc" stroke-width="2" stroke-dasharray="14 14" opacity="0.35"/>
+
+        <!-- RSSH Classic Red-Brick & Modern Academic Building Silhouette -->
+        <g transform="translate(260, 350)">
+          <!-- Main School Wing -->
+          <rect x="60" y="90" width="800" height="180" rx="4" fill="#132638" stroke="#38bdf8" stroke-opacity="0.25" stroke-width="1.5"/>
+          <!-- Roof Eaves with Light Snow -->
+          <polygon points="45,90 460,35 875,90" fill="#1b364d"/>
+          <polygon points="45,90 460,35 875,90 865,98 460,46 55,98" fill="#e0f2fe" opacity="0.65"/>
+          <!-- Clock Tower -->
+          <rect x="415" y="10" width="90" height="95" fill="#162d42" stroke="#7dd3fc" stroke-opacity="0.3"/>
+          <circle cx="460" cy="52" r="22" fill="#0b1926" stroke="#fde68a" stroke-width="2.5"/>
+          <line x1="460" y1="52" x2="460" y2="38" stroke="#fde68a" stroke-width="2"/>
+          <line x1="460" y1="52" x2="471" y2="52" stroke="#fde68a" stroke-width="2"/>
+          <!-- Warm Classroom Windows -->
+          <g fill="#fef08a" opacity="0.45">
+            <rect x="110" y="125" width="38" height="48" rx="2"/>
+            <rect x="175" y="125" width="38" height="48" rx="2"/>
+            <rect x="240" y="125" width="38" height="48" rx="2"/>
+            <rect x="305" y="125" width="38" height="48" rx="2"/>
+            <rect x="575" y="125" width="38" height="48" rx="2"/>
+            <rect x="640" y="125" width="38" height="48" rx="2"/>
+            <rect x="705" y="125" width="38" height="48" rx="2"/>
+            <rect x="770" y="125" width="38" height="48" rx="2"/>
+            <rect x="110" y="195" width="38" height="48" rx="2"/>
+            <rect x="240" y="195" width="38" height="48" rx="2"/>
+            <rect x="640" y="195" width="38" height="48" rx="2"/>
+            <rect x="770" y="195" width="38" height="48" rx="2"/>
+          </g>
+          <!-- Campus Archway Banner "RSSH" -->
+          <rect x="410" y="185" width="100" height="85" fill="#091520"/>
+          <text x="460" y="165" text-anchor="middle" fill="#bae6fd" font-size="18" font-weight="bold" letter-spacing="4">KAOHSIUNG RSSH</text>
+        </g>
+
+        <!-- Campus Royal Palms & Banyan Trees dusted with Kaohsiung Miracle Snow -->
+        <g opacity="0.8">
+          <rect x="210" y="450" width="14" height="230" fill="#0d1e2d"/>
+          <path d="M217,455 Q150,420 120,465 M217,455 Q160,390 140,420 M217,455 Q275,415 310,460 M217,455 Q265,385 290,415" stroke="#bae6fd" stroke-width="5" fill="none" stroke-linecap="round" opacity="0.55"/>
+          <rect x="1215" y="450" width="14" height="230" fill="#0d1e2d"/>
+          <path d="M1222,455 Q1155,420 1125,465 M1222,455 Q1165,390 1145,420 M1222,455 Q1280,415 1315,460 M1222,455 Q1270,385 1295,415" stroke="#bae6fd" stroke-width="5" fill="none" stroke-linecap="round" opacity="0.55"/>
+        </g>
+        <rect width="1440" height="900" fill="url(#campusWarm)"/>
+      </svg>
+    </div>
+
+    <!-- Layer 3: Transition Woodland Trail (Campus Trees merging into Dense Conifers) -->
+    <div id="layer-trail" class="scene-layer opacity-0 scale-100">
+      <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" class="w-full h-full">
+        <!-- Winding Snowy Forest Path -->
+        <path d="M520,900 C560,760 760,720 710,610 C680,550 730,510 745,480 L765,480 C760,520 725,560 765,620 C830,720 670,780 890,900 Z" fill="#bae6fd" opacity="0.28"/>
+        <!-- Left & Right Framing Trees that part open as you scroll -->
+        <g id="trail-trees-left" fill="#081724">
+          <polygon points="-40,900 80,260 210,900"/>
+          <polygon points="110,900 220,340 340,900"/>
+          <polygon points="260,900 350,420 440,900"/>
+          <!-- Snow highlights -->
+          <polygon points="80,260 40,420 80,395 120,420" fill="#e0f2fe" opacity="0.45"/>
+          <polygon points="220,340 185,480 220,455 255,480" fill="#e0f2fe" opacity="0.4"/>
+        </g>
+        <g id="trail-trees-right" fill="#081724">
+          <polygon points="1230,900 1360,260 1480,900"/>
+          <polygon points="1100,900 1220,340 1330,900"/>
+          <polygon points="1000,900 1090,420 1180,900"/>
+          <!-- Snow highlights -->
+          <polygon points="1360,260 1320,420 1360,395 1400,420" fill="#e0f2fe" opacity="0.45"/>
+          <polygon points="1220,340 1185,480 1220,455 1255,480" fill="#e0f2fe" opacity="0.4"/>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Layer 4: Deep Snowy Forest Sanctuary (Final Destination at Bottom of Scroll) -->
+    <div id="layer-deep-forest" class="scene-layer opacity-0 scale-105">
+      <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" class="w-full h-full">
+        <defs>
+          <radialGradient id="forestMoon" cx="50%" cy="28%" r="45%">
+            <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.45"/>
+            <stop offset="50%" stop-color="#38bdf8" stop-opacity="0.12"/>
+            <stop offset="100%" stop-color="#060f18" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="deepSnowFloor" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#bae6fd" stop-opacity="0.32"/>
+            <stop offset="100%" stop-color="#07131e" stop-opacity="0.98"/>
+          </linearGradient>
+        </defs>
+        <rect width="1440" height="900" fill="url(#forestMoon)"/>
+        <!-- Glowing Full Moon / Forest Clearing Light -->
+        <circle cx="720" cy="250" r="85" fill="#f0f9ff" opacity="0.18"/>
+        <circle cx="720" cy="250" r="52" fill="#f0f9ff" opacity="0.35"/>
+
+        <!-- Cathedral of Giant Snow-Laden Pines -->
+        <g fill="#06121d">
+          <polygon points="0,900 95,180 210,900"/>
+          <polygon points="150,900 265,250 380,900"/>
+          <polygon points="310,900 410,330 510,900"/>
+          <polygon points="930,900 1030,330 1130,900"/>
+          <polygon points="1060,900 1175,250 1290,900"/>
+          <polygon points="1230,900 1345,180 1440,900"/>
+        </g>
+        <!-- Thick Snow Drapes on Cathedral Pines -->
+        <g fill="#e0f2fe" opacity="0.55">
+          <polygon points="95,180 55,340 95,310 135,340"/>
+          <polygon points="265,250 225,395 265,370 305,395"/>
+          <polygon points="410,330 375,455 410,432 445,455"/>
+          <polygon points="1030,330 995,455 1030,432 1065,455"/>
+          <polygon points="1175,250 1135,395 1175,370 1215,395"/>
+          <polygon points="1345,180 1305,340 1345,310 1385,340"/>
+        </g>
+
+        <!-- Cozy Warm Lantern Cabin / Campfire Glow in Clearing -->
+        <g transform="translate(685, 585)">
+          <polygon points="0,35 35,8 70,35" fill="#1e293b"/>
+          <polygon points="-4,35 35,5 74,35 70,39 35,11 0,39" fill="#f0f9ff" opacity="0.8"/>
+          <rect x="10" y="35" width="50" height="34" fill="#172536"/>
+          <rect x="27" y="45" width="16" height="16" rx="2" fill="#fbbf24"/>
+          <circle cx="35" cy="53" r="32" fill="#fbbf24" opacity="0.22"/>
+        </g>
+
+        <!-- Deep Undulating Snowdrifts -->
+        <path d="M0,710 Q340,650 720,705 T1440,680 L1440,900 L0,900 Z" fill="url(#deepSnowFloor)"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Top Navigation Bar -->
+  <header class="fixed top-0 left-0 right-0 z-40 transition-all duration-300 bg-gradient-to-b from-[#060f18]/90 via-[#060f18]/50 to-transparent backdrop-blur-sm border-b border-cyan-200/10">
+    <div class="max-w-7xl mx-auto px-5 sm:px-8 h-20 flex items-center justify-between">
+      <!-- Brand Logo (Custom SVG Crest + Wordmark) -->
+      <a href="#hero" class="flex items-center gap-3.5 group">
+        <div class="w-11 h-11 rounded-xl bg-cyan-950/80 border border-cyan-300/40 flex items-center justify-center shadow-lg shadow-cyan-500/10 group-hover:border-cyan-200 transition">
+          <!-- Brand Logo SVG: RSSH Pine + Snowflake Emblem -->
+          <svg viewBox="0 0 48 48" class="w-7 h-7" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="24" cy="24" r="21" stroke="#7dd3fc" stroke-width="1.5" stroke-dasharray="3 2"/>
+            <!-- Pine Tree -->
+            <path d="M24 9L14 23H19L12 34H36L29 23H34L24 9Z" fill="#e0f2fe" fill-opacity="0.9"/>
+            <rect x="22" y="34" width="4" height="5" rx="1" fill="#38bdf8"/>
+            <!-- Snowflake Star -->
+            <path d="M24 5V13M20 9H28M21.2 6.2L26.8 11.8M26.8 6.2L21.2 11.8" stroke="#bae6fd" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="serif text-xl sm:text-2xl font-bold tracking-wider text-white">雪之林</span>
+            <span class="text-[11px] uppercase tracking-[0.2em] px-2 py-0.5 rounded-full bg-cyan-400/15 text-cyan-200 border border-cyan-300/30">RSSH</span>
+          </div>
+          <p class="text-[11px] text-cyan-200/75 tracking-widest">KAOHSIUNG CAMPUS SNOW FOREST</p>
+        </div>
+      </a>
+
+      <!-- Desktop Menu -->
+      <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-cyan-100/85">
+        <a href="#story" class="hover:text-white transition">品牌故事</a>
+        <a href="#tours" class="hover:text-white transition">開團種類</a>
+        <a href="#gallery" class="hover:text-white transition">雪林紀實</a>
+        <a href="#info" class="hover:text-white transition">地址與開團時間</a>
+      </nav>
+
+      <!-- CTA Booking Button -->
+      <div class="flex items-center gap-3">
+        <button onclick="openBookingModal()" class="px-5 py-2.5 rounded-full bg-gradient-to-r from-cyan-400 to-sky-300 text-slate-950 font-bold text-sm tracking-wide shadow-lg shadow-cyan-400/25 hover:shadow-cyan-300/45 hover:scale-105 active:scale-95 transition cursor-pointer flex items-center gap-2">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+          <span>訂位參加</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Right-Side One-Shot Scroll Journey Indicator -->
+  <aside class="fixed right-4 top-1/2 -translate-y-1/2 z-40 hidden lg:flex flex-col items-center gap-3 pointer-events-none">
+    <span class="text-[11px] tracking-widest text-cyan-200/70 uppercase journey-pill">一鏡到底賞雪路線</span>
+    <div class="w-1.5 h-44 rounded-full bg-white/10 overflow-hidden relative">
+      <div id="journey-progress-bar" class="w-full h-0 bg-gradient-to-b from-amber-300 via-cyan-300 to-white rounded-full"></div>
+    </div>
+    <span id="journey-stage-label" class="text-xs font-medium text-cyan-100 bg-slate-900/80 border border-cyan-300/30 px-2.5 py-1 rounded-md backdrop-blur">
+      01 森林初雪
+    </span>
+  </aside>
+
+  <!-- Main Content Overlay (Scrollable Container Driving One-Shot Transition) -->
+  <main class="relative z-20">
+
+    <!-- SECTION 1: HERO (First Screen: Forest Snow WebGL + Cursor Snow Trail) -->
+    <section id="hero" class="min-h-screen flex flex-col justify-center items-center text-center px-6 pt-20 relative">
+      <div class="max-w-4xl mx-auto">
+        <!-- Floating Brand Emblem Badge -->
+        <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full frost-card text-xs sm:text-sm text-cyan-100 mb-7">
+          <span class="w-2 h-2 rounded-full bg-cyan-300 animate-ping"></span>
+          <span>移動游標劃出專屬雪痕 · 向下捲動從高雄 RSSH 校園步入雪林</span>
+        </div>
+
+        <h1 class="serif text-5xl sm:text-7xl md:text-8xl font-black tracking-tight text-white snow-glow leading-tight mb-6">
+          雪之林
+        </h1>
+        <p class="serif text-xl sm:text-3xl text-cyan-100/95 font-medium tracking-wide mb-6">
+          高雄 RSSH 校園森林賞雪旅遊團
+        </p>
+        <p class="max-w-2xl mx-auto text-sm sm:text-lg text-slate-200/85 leading-relaxed font-light mb-10">
+          當南國暖陽遇見北緯秘境的初雪——我們從熟悉的高雄 RSSH 校園林蔭大道出發，沿著一步一景的靜謐雪徑，走進銀裝素裹的針葉森林深處。
+        </p>
+
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+          <button onclick="openBookingModal()" class="w-full sm:w-auto px-8 py-4 rounded-full bg-gradient-to-r from-cyan-300 via-sky-200 to-white text-slate-950 font-bold text-base tracking-wider shadow-xl shadow-cyan-400/25 hover:scale-105 transition cursor-pointer flex items-center justify-center gap-2.5">
+            <i data-lucide="snowflake" class="w-5 h-5"></i>
+            <span>立即訂位參加賞雪團</span>
+          </button>
+          <a href="#story" class="w-full sm:w-auto px-8 py-4 rounded-full frost-card text-cyan-100 hover:text-white font-medium text-base tracking-wider hover:border-cyan-200/50 transition flex items-center justify-center gap-2">
+            <span>展開一鏡到底旅程</span>
+            <i data-lucide="arrow-down" class="w-4 h-4 animate-bounce"></i>
+          </a>
+        </div>
+      </div>
+
+      <!-- Bottom Scroll Cue -->
+      <div class="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 text-cyan-200/75 text-xs tracking-widest">
+        <span>SCROLL TO WALK FROM CAMPUS TO SNOW FOREST</span>
+        <div class="w-px h-10 bg-gradient-to-b from-cyan-300 to-transparent"></div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: ONE-SHOT TRANSITION & BRAND STORY (Campus -> Forest Trail) -->
+    <section id="story" class="min-h-[145vh] flex flex-col justify-between py-28 px-6 max-w-6xl mx-auto">
+      <!-- Checkpoint A: Leaving Kaohsiung RSSH Campus -->
+      <div class="story-card frost-card rounded-3xl p-8 sm:p-12 max-w-2xl mr-auto my-12">
+        <div class="flex items-center gap-3 text-amber-300 text-xs font-bold tracking-[0.2em] uppercase mb-3">
+          <i data-lucide="map-pin" class="w-4 h-4"></i>
+          <span>STAGE 01 · 高雄 RSSH 校園啟程</span>
+        </div>
+        <h2 class="serif text-3xl sm:text-4xl font-bold text-white mb-5 leading-snug">
+          在不會下雪的城市，<br>種下一座會落雪的森林
+        </h2>
+        <p class="text-slate-200/90 leading-relaxed text-base sm:text-lg mb-5">
+          「雪之林」誕生於高雄 RSSH 校園裡一群熱愛自然生態與冬季山林的師生與校友。高雄全年陽光熾熱，許多人對「雪」的記憶僅停留在書頁與螢幕之間。
+        </p>
+        <p class="text-slate-300/85 leading-relaxed text-sm sm:text-base">
+          我們以校園紅磚鐘樓與林蔭步道為起點，結合專業生態導覽、夜間微光森林美學與低衝擊山林旅遊，打造「從校園走到雪景森林」的沉浸式賞雪企劃——讓每一次出發，都像推開教室窗戶就走進靜謐雪國。
+        </p>
+      </div>
+
+      <!-- Checkpoint B: Entering the Snowy Woodland Trail -->
+      <div class="story-card frost-card rounded-3xl p-8 sm:p-12 max-w-2xl ml-auto my-16">
+        <div class="flex items-center gap-3 text-cyan-300 text-xs font-bold tracking-[0.2em] uppercase mb-3">
+          <i data-lucide="trees" class="w-4 h-4"></i>
+          <span>STAGE 02 · 穿越霧淞林徑</span>
+        </div>
+        <h2 class="serif text-3xl sm:text-4xl font-bold text-white mb-5 leading-snug">
+          聽見雪花落在松針上的聲音
+        </h2>
+        <p class="text-slate-200/90 leading-relaxed text-base sm:text-lg mb-6">
+          隨著海拔與緯度的轉換，校園的鳳凰木與大王椰子漸漸化為掛滿霧淞的冷杉與扁柏。我們堅持每團不超過 16 人的精緻編制，由具備雪地安全證照與植物生態背景的領隊帶路，帶你辨識雪地足跡、手沖熱可可，在零下微光中找回純粹的感動。
+        </p>
+        <div class="grid grid-cols-3 gap-4 pt-4 border-t border-cyan-200/15 text-center">
+          <div>
+            <div class="serif text-2xl sm:text-3xl font-bold text-cyan-200">100%</div>
+            <div class="text-xs text-slate-300 mt-1">專業雪地領隊陪行</div>
+          </div>
+          <div>
+            <div class="serif text-2xl sm:text-3xl font-bold text-cyan-200">16人</div>
+            <div class="text-xs text-slate-300 mt-1">精緻小團深度賞雪</div>
+          </div>
+          <div>
+            <div class="serif text-2xl sm:text-3xl font-bold text-cyan-200">4.9★</div>
+            <div class="text-xs text-slate-300 mt-1">RSSH 師生口碑推薦</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: TOUR TYPES (開團種類) -->
+    <section id="tours" class="py-24 px-6 max-w-7xl mx-auto">
+      <div class="text-center max-w-2xl mx-auto mb-16">
+        <span class="text-xs font-bold tracking-[0.25em] text-cyan-300 uppercase">CURATED SNOW EXPEDITIONS</span>
+        <h2 class="serif text-3xl sm:text-5xl font-bold text-white mt-3 mb-4 snow-glow">開團種類</h2>
+        <p class="text-slate-200/85 text-sm sm:text-base">
+          無論是想在週末來場輕裝初雪體驗，或是深入秘境森林露營觀星，雪之林為不同步調的旅人設計四種主題路線。
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <!-- Tour 1 -->
+        <div class="frost-card frost-card-hover rounded-3xl p-7 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-5">
+              <span class="px-3 py-1 rounded-full text-xs font-semibold bg-cyan-400/20 text-cyan-200 border border-cyan-300/30">入門首選</span>
+              <i data-lucide="footprints" class="w-6 h-6 text-cyan-300"></i>
+            </div>
+            <h3 class="serif text-2xl font-bold text-white mb-2">校園啟程・初雪輕旅團</h3>
+            <p class="text-xs text-cyan-200/80 mb-4">2 天 1 夜 ｜ 高山森林步道</p>
+            <p class="text-sm text-slate-300 leading-relaxed mb-6">
+              從高雄 RSSH 校門口專車直達高山雪林入口，免背重裝。包含冰爪租借教學、雪地攝影指導與森林熱紅酒／熱可可茶席。
+            </p>
+            <ul class="space-y-2 text-xs text-slate-200/90 mb-6">
+              <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-cyan-300"></i> 含全套雪地防滑冰爪與登山杖</li>
+              <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-cyan-300"></i> 隨團攝影師精修個人雪景寫真</li>
+              <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-cyan-300"></i> 適合無雪地經驗之同學與親友</li>
+            </ul>
+          </div>
+          <div class="pt-4 border-t border-white/10 flex items-center justify-between">
+            <div>
+              <span class="text-xs text-slate-400">團費</span>
+              <div class="serif text-xl font-bold text-white">NT$ 4,680</div>
+            </div>
+            <button onclick="openBookingModal('校園啟程・初雪輕旅團')" class="px-4 py-2 rounded-xl bg-cyan-400/20 hover:bg-cyan-300 text-cyan-100 hover:text-slate-950 border border-cyan-300/40 text-xs font-bold transition cursor-pointer">
+              選擇此團
+            </button>
+          </div>
+        </div>
+
+        <!-- Tour 2 -->
+        <div class="frost-card frost-card-hover rounded-3xl p-7 flex flex-col justify-between relative overflow-hidden">
+          <div class="absolute top-0 right-0 bg-amber-400 text-slate-950 text-[10px] font-black px-3 py-1 rounded-bl-xl tracking-wider">POPULAR</div>
+          <div>
+            <div class="flex items-center justify-between mb-5">
+              <span class="px-3 py-1 rounded-full text-xs font-semibold bg-amber-400/20 text-amber-200 border border-amber-300/30">人氣經典</span>
+              <i data-lucide="moon-star" class="w-6 h-6 text-amber-300"></i>
+            </div>
+            <h3 class="serif text-2xl font-bold text-white mb-2">星夜霧淞・森林木屋團</h3>
+            <p class="text-xs text-cyan-200/80 mb-4">3 天 2 夜 ｜ 秘境針葉林木屋</p>
+            <p class="text-sm text-slate-300 leading-relaxed mb-6">
+              入住被雪白冷杉環繞的溫暖原木山屋。白天穿梭銀色林海，夜晚提著煤油風燈進行雪夜觀星與冬季植物生態解說。
+            </p>
+            <ul class="space-y-2 text-xs text-slate-200/90 mb-6">
+              <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-amber-300"></i> 兩晚森林景觀木屋＋暖爐晚餐</li>
+              <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-amber-300"></i> 夜間雪林微光提燈探險體驗</li>
+              <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-amber-300"></i> RSSH 校友與在校生享 9 折優惠</li>
+            </ul>
+          </div>
+          <div class="pt-4 border-t border-white/10 flex items-center justify-between">
+            <div>
+              <span class="text-xs text-slate-400">團費</span>
+              <div class="serif text-xl font-bold text-white">NT$ 8,900</div>
+            </div>
+            <button onclick="openBookingModal('星夜霧淞・森林木屋團')" class="px-4 py-2 rounded-xl bg-amber-300 text-slate-950 hover:bg-amber-200 text-xs font-bold transition cursor-pointer">
+              選擇此團
+            </button>
+          </div>
+        </div>
+
+        <!-- Tour 3 -->
+        <div class="frost-card frost-card-hover rounded-3xl p-7 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-5">
+              <span class="px-3 py-1 rounded-full text-xs font-semibold bg-sky-400/20 text-sky-200 border border-sky-300/30">深度探索</span>
+              <i data-lucide="compass" class="w-6 h-6 text-sky-300"></i>
+            </div>
+            <h3 class="serif text-2xl font-bold text-white mb-2">雪鞋健行・古道秘境團</h3>
+            <p class="text-xs text-cyan-200/80 mb-4">3 天 2 夜 ｜ 深雪原始林帶</p>
+            <p class="text-sm text-slate-300 leading-relaxed mb-6">
+              穿上專業雪鞋（Snowshoes）踩過及膝粉雪，深入人煙罕至的檜木與鐵杉混交林，學習雪地生火、雪洞避難與野生動物追蹤。
+            </p>
+            <ul class="space-y-2 text-xs text-slate-200/90 mb-6">
+              <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-sky-300"></i> 專業北美鋁合金雪鞋與雪鏡裝備</li>
+              <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-sky-300"></i> 生態學者隨隊講解高山寒帶林相</li>
+              <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-sky-300"></i> 頒發「雪之林寒地探索認證書」</li>
+            </ul>
+          </div>
+          <div class="pt-4 border-t border-white/10 flex items-center justify-between">
+            <div>
+              <span class="text-xs text-slate-400">團費</span>
+              <div class="serif text-xl font-bold text-white">NT$ 9,800</div>
+            </div>
+            <button onclick="openBookingModal('雪鞋健行・古道秘境團')" class="px-4 py-2 rounded-xl bg-cyan-400/20 hover:bg-cyan-300 text-cyan-100 hover:text-slate-950 border border-cyan-300/40 text-xs font-bold transition cursor-pointer">
+              選擇此團
+            </button>
+          </div>
+        </div>
+
+        <!-- Tour 4 -->
+        <div class="frost-card frost-card-hover rounded-3xl p-7 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-5">
+              <span class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-400/20 text-emerald-200 border border-emerald-300/30">包團客製</span>
+              <i data-lucide="users" class="w-6 h-6 text-emerald-300"></i>
+            </div>
+            <h3 class="serif text-2xl font-bold text-white mb-2">班級社團・畢業賞雪包團</h3>
+            <p class="text-xs text-cyan-200/80 mb-4">2~4 天彈性 ｜ 8~20 人專屬成行</p>
+            <p class="text-sm text-slate-300 leading-relaxed mb-6">
+              專為高雄 RSSH 班級、社團、實驗室或教職員家庭量身打造。可自訂出發日期、雪地團康與畢業紀念短片拍攝。
+            </p>
+            <ul class="space-y-2 text-xs text-slate-200/90 mb-6">
+              <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-emerald-300"></i> 高雄 RSSH 校園指定地點專車接駁</li>
+              <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-emerald-300"></i> 空拍機雪林團體紀念影像紀錄</li>
+              <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-emerald-300"></i> 依預算與體能客製化行程節奏</li>
+            </ul>
+          </div>
+          <div class="pt-4 border-t border-white/10 flex items-center justify-between">
+            <div>
+              <span class="text-xs text-slate-400">每人起</span>
+              <div class="serif text-xl font-bold text-white">NT$ 4,200</div>
+            </div>
+            <button onclick="openBookingModal('班級社團・畢業賞雪包團')" class="px-4 py-2 rounded-xl bg-cyan-400/20 hover:bg-cyan-300 text-cyan-100 hover:text-slate-950 border border-cyan-300/40 text-xs font-bold transition cursor-pointer">
+              洽詢包團
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: PHOTO GALLERY & EMBEDDED BRAND VISUALS (附上的照片與 Logo 展示區) -->
+    <section id="gallery" class="py-20 px-6 max-w-7xl mx-auto">
+      <div class="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
+        <div>
+          <span class="text-xs font-bold tracking-[0.25em] text-cyan-300 uppercase">VISUAL ARCHIVE</span>
+          <h2 class="serif text-3xl sm:text-4xl font-bold text-white mt-2">從校園到雪林的真實風景</h2>
+        </div>
+        <p class="text-sm text-slate-300 max-w-md">
+          紀錄每一趟由高雄 RSSH 出發的冬季足跡——從晨霧微光中的集合鐘樓，到白雪覆蓋的靜謐針葉林。
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <!-- Photo Card 1: Campus Departure -->
+        <figure class="frost-card rounded-3xl overflow-hidden group">
+          <div class="h-64 overflow-hidden relative">
+            <img
+              src="https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=900&q=80"
+              alt="高雄 RSSH 校園集合啟程"
+              class="w-full h-full object-cover group-hover:scale-105 transition duration-700"
+            />
+            <div class="absolute inset-0 bg-gradient-to-t from-[#07111a] via-transparent to-transparent"></div>
+            <span class="absolute bottom-3 left-4 text-xs font-semibold px-3 py-1 rounded-full bg-slate-900/80 text-amber-200 border border-amber-300/30">01 · RSSH 校園集合點</span>
+          </div>
+          <figcaption class="p-6">
+            <h3 class="serif text-lg font-bold text-white mb-1">清晨六點的校園林蔭大道</h3>
+            <p class="text-xs text-slate-300 leading-relaxed">背上行囊在熟悉的校門前會合，帶著南國的熱情向北緯雪線出發。</p>
+          </figcaption>
+        </figure>
+
+        <!-- Photo Card 2: Forest Trail Transition -->
+        <figure class="frost-card rounded-3xl overflow-hidden group">
+          <div class="h-64 overflow-hidden relative">
+            <img
+              src="https://images.unsplash.com/photo-1483921020237-2ff51e8e4b22?auto=format&fit=crop&w=900&q=80"
+              alt="霧淞雪林步道"
+              class="w-full h-full object-cover group-hover:scale-105 transition duration-700"
+            />
+            <div class="absolute inset-0 bg-gradient-to-t from-[#07111a] via-transparent to-transparent"></div>
+            <span class="absolute bottom-3 left-4 text-xs font-semibold px-3 py-1 rounded-full bg-slate-900/80 text-cyan-200 border border-cyan-300/30">02 · 穿越霧淞林徑</span>
+          </div>
+          <figcaption class="p-6">
+            <h3 class="serif text-lg font-bold text-white mb-1">銀白針葉林與第一道雪痕</h3>
+            <p class="text-xs text-slate-300 leading-relaxed">踏上鬆軟的新雪，陽光穿過掛滿冰晶的樹梢灑下清澈藍光。</p>
+          </figcaption>
+        </figure>
+
+        <!-- Photo Card 3: Deep Snow Forest Sanctuary -->
+        <figure class="frost-card rounded-3xl overflow-hidden group">
+          <div class="h-64 overflow-hidden relative">
+            <img
+              src="https://images.unsplash.com/photo-1517299321609-52687d1bc55a?auto=format&fit=crop&w=900&q=80"
+              alt="雪之林深處秘境"
+              class="w-full h-full object-cover group-hover:scale-105 transition duration-700"
+            />
+            <div class="absolute inset-0 bg-gradient-to-t from-[#07111a] via-transparent to-transparent"></div>
+            <span class="absolute bottom-3 left-4 text-xs font-semibold px-3 py-1 rounded-full bg-slate-900/80 text-sky-200 border border-sky-300/30">03 · 雪之林秘境營地</span>
+          </div>
+          <figcaption class="p-6">
+            <h3 class="serif text-lg font-bold text-white mb-1">深林雪夜與暖心茶席</h3>
+            <p class="text-xs text-slate-300 leading-relaxed">在萬籟俱寂的雪林深處圍坐，分享熱飲與一整天的山林故事。</p>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- SECTION 5: LOCATION, SCHEDULE & FINAL CTA (地址、開團時間、訂位參加) -->
+    <section id="info" class="py-24 px-6 max-w-6xl mx-auto">
+      <div class="frost-card rounded-[2rem] p-8 sm:p-14 relative overflow-hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <!-- Left Info -->
+          <div class="lg:col-span-7 space-y-6">
+            <div class="inline-flex items-center gap-2 text-cyan-300 text-xs font-bold tracking-[0.2em] uppercase">
+              <i data-lucide="calendar-clock" class="w-4 h-4"></i>
+              <span>DEPARTURE & SCHEDULE</span>
+            </div>
+            <h2 class="serif text-3xl sm:text-4xl font-bold text-white leading-tight">
+              地址與 2026–2027 冬季開團時間
+            </h2>
+
+            <div class="space-y-4 pt-2">
+              <div class="flex items-start gap-4 p-4 rounded-2xl bg-white/5 border border-white/10">
+                <div class="w-10 h-10 rounded-xl bg-cyan-400/20 flex items-center justify-center shrink-0 text-cyan-300 mt-0.5">
+                  <i data-lucide="map-pin" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h3 class="font-bold text-white text-base">集合出發地址 & 品牌駐點</h3>
+                  <p class="text-sm text-slate-200 mt-1">高雄市前鎮區／鳳山區交界 · 高雄 RSSH 校園正門林蔭廣場（雪之林戶外探索社團辦公室）</p>
+                  <p class="text-xs text-cyan-200/75 mt-1">※ 專車於發車前 20 分鐘開放報到與雪地裝備領取</p>
+                </div>
+              </div>
+
+              <div class="flex items-start gap-4 p-4 rounded-2xl bg-white/5 border border-white/10">
+                <div class="w-10 h-10 rounded-xl bg-amber-400/20 flex items-center justify-center shrink-0 text-amber-300 mt-0.5">
+                  <i data-lucide="clock" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h3 class="font-bold text-white text-base">固定開團時間表</h3>
+                  <ul class="text-sm text-slate-200 mt-1.5 space-y-1.5">
+                    <li><span class="text-cyan-300 font-semibold">【冬季賞雪季】</span> 每年 12 月至隔年 3 月，每週五 06:30、週六 06:00 準時發車</li>
+                    <li><span class="text-amber-300 font-semibold">【近期梯次】</span> 2026/12/12（六）、12/19（六）、12/26（六）跨年雪林特別團</li>
+                    <li><span class="text-emerald-300 font-semibold">【行前說明會】</span> 每週三 18:30 – 20:00 於 RSSH 校園創客空間舉行</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Booking Card -->
+          <div class="lg:col-span-5">
+            <div class="rounded-3xl bg-gradient-to-b from-cyan-950/90 to-slate-950/95 border border-cyan-300/35 p-8 text-center shadow-2xl">
+              <!-- Repeat Brand Logo Crest -->
+              <div class="w-16 h-16 mx-auto rounded-2xl bg-cyan-400/15 border border-cyan-300/40 flex items-center justify-center mb-5">
+                <svg viewBox="0 0 48 48" class="w-10 h-10" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <circle cx="24" cy="24" r="21" stroke="#7dd3fc" stroke-width="1.5" stroke-dasharray="3 2"/>
+                  <path d="M24 9L14 23H19L12 34H36L29 23H34L24 9Z" fill="#e0f2fe"/>
+                  <rect x="22" y="34" width="4" height="5" rx="1" fill="#38bdf8"/>
+                  <path d="M24 5V13M20 9H28M21.2 6.2L26.8 11.8M26.8 6.2L21.2 11.8" stroke="#bae6fd" stroke-width="1.4" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <h3 class="serif text-2xl font-bold text-white mb-2">準備好走進雪之林了嗎？</h3>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed mb-6">
+                每梯次限額 16 名，額滿即止。立即線上預約席次，我們將於 24 小時內寄送行前裝備清單與集合通知。
+              </p>
+              <button onclick="openBookingModal()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-cyan-300 to-sky-200 text-slate-950 font-extrabold text-base tracking-wider shadow-lg shadow-cyan-400/25 hover:scale-[1.02] active:scale-95 transition cursor-pointer flex items-center justify-center gap-2">
+                <i data-lucide="ticket" class="w-5 h-5"></i>
+                <span>立即訂位參加</span>
+              </button>
+              <p class="text-[11px] text-cyan-200/70 mt-4">
+                聯絡專線：(07) 742-8890 ｜ IG: @rssh_yukinowood
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="border-t border-cyan-200/10 py-10 px-6 text-center text-xs text-slate-400 bg-[#050c14]/80 backdrop-blur">
+      <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div class="flex items-center gap-2.5">
+          <span class="serif text-base font-bold text-white">雪之林 Yuki no Mori</span>
+          <span>· 高雄 RSSH 校園森林賞雪旅遊團</span>
+        </div>
+        <p>© 2026 Kaohsiung RSSH Snow Forest Expedition. All Rights Reserved.</p>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Booking Modal (訂位參加互動視窗) -->
+  <div id="booking-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+    <div class="frost-card rounded-3xl max-w-lg w-full p-7 sm:p-9 relative border border-cyan-300/40 shadow-2xl">
+      <button onclick="closeBookingModal()" class="absolute top-5 right-5 w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-200 cursor-pointer">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+
+      <div id="booking-form-container">
+        <div class="flex items-center gap-2 text-cyan-300 text-xs font-bold tracking-widest uppercase mb-2">
+          <i data-lucide="snowflake" class="w-4 h-4"></i>
+          <span>RESERVATION</span>
+        </div>
+        <h3 class="serif text-2xl sm:text-3xl font-bold text-white mb-2">雪之林・賞雪團訂位登記</h3>
+        <p class="text-xs text-slate-300 mb-6">填寫報名資訊，保留您的高雄 RSSH 校園出發席次。</p>
+
+        <form id="booking-form" onsubmit="handleBookingSubmit(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-medium text-cyan-100 mb-1.5">選擇開團種類</label>
+            <select id="tour-select" class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-cyan-300/30 text-white text-sm focus:outline-none focus:border-cyan-300">
+              <option value="校園啟程・初雪輕旅團">校園啟程・初雪輕旅團（2天1夜 · NT$ 4,680）</option>
+              <option value="星夜霧淞・森林木屋團">星夜霧淞・森林木屋團（3天2夜 · NT$ 8,900）</option>
+              <option value="雪鞋健行・古道秘境團">雪鞋健行・古道秘境團（3天2夜 · NT$ 9,800）</option>
+              <option value="班級社團・畢業賞雪包團">班級社團・畢業賞雪包團（客製化 · NT$ 4,200起）</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-cyan-100 mb-1.5">參加梯次日期</label>
+              <select class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-cyan-300/30 text-white text-sm focus:outline-none focus:border-cyan-300">
+                <option>2026/12/12（六）06:00 出發</option>
+                <option>2026/12/19（六）06:00 出發</option>
+                <option>2026/12/26（六）跨年雪林團</option>
+                <option>2027/01/16（六）寒假首發團</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-cyan-100 mb-1.5">報名人數</label>
+              <input type="number" min="1" max="16" value="1" required class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-cyan-300/30 text-white text-sm focus:outline-none focus:border-cyan-300" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-cyan-100 mb-1.5">聯絡人姓名</label>
+              <input type="text" required placeholder="例如：林同學 / 陳老師" class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-cyan-300/30 text-white text-sm focus:outline-none focus:border-cyan-300" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-cyan-100 mb-1.5">聯絡電話 / LINE ID</label>
+              <input type="text" required placeholder="0912-345-678" class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-cyan-300/30 text-white text-sm focus:outline-none focus:border-cyan-300" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-cyan-100 mb-1.5">RSSH 身分備註（享校友/在校生專屬優惠）</label>
+            <input type="text" placeholder="選填：在校生班級、校友屆數或一般親友" class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-cyan-300/30 text-white text-sm focus:outline-none focus:border-cyan-300" />
+          </div>
+
+          <button type="submit" class="w-full py-3.5 mt-2 rounded-xl bg-gradient-to-r from-cyan-300 to-sky-200 text-slate-950 font-bold text-sm tracking-wider shadow-lg shadow-cyan-400/25 hover:brightness-105 transition cursor-pointer">
+            確認送出訂位申請
+          </button>
+        </form>
+      </div>
+
+      <!-- Success State -->
+      <div id="booking-success" class="hidden text-center py-8 space-y-4">
+        <div class="w-16 h-16 rounded-full bg-emerald-400/20 border border-emerald-300/40 text-emerald-300 flex items-center justify-center mx-auto">
+          <i data-lucide="check-circle-2" class="w-9 h-9"></i>
+        </div>
+        <h3 class="serif text-2xl font-bold text-white">訂位申請已收到！</h3>
+        <p class="text-sm text-slate-300 leading-relaxed">
+          感謝您報名「雪之林」高雄 RSSH 校園森林賞雪旅遊團。<br>我們的領隊團隊將於 24 小時內與您聯繫並寄送集合通知書。
+        </p>
+        <button onclick="closeBookingModal()" class="px-6 py-2.5 rounded-xl bg-cyan-400/20 border border-cyan-300/40 text-cyan-100 text-sm font-semibold hover:bg-cyan-400/30 transition cursor-pointer">
+          返回雪之林
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Initialize Lucide Icons
+    lucide.createIcons();
+
+    // =========================================================================
+    // 1. WEBGL SNOWFALL + INTERACTIVE CURSOR SNOW TRAIL (Three.js)
+    // =========================================================================
+    (function initWebGLSnow() {
+      const canvas = document.getElementById('webgl-canvas');
+      const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+      camera.position.z = 120;
+
+      // Generate soft radial snowflake sprite texture via 2D Canvas
+      function createSnowTexture() {
+        const c = document.createElement('canvas');
+        c.width = 64;
+        c.height = 64;
+        const ctx = c.getContext('2d');
+        const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+        grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+        grad.addColorStop(0.35, 'rgba(224, 242, 254, 0.85)');
+        grad.addColorStop(0.7, 'rgba(186, 230, 253, 0.25)');
+        grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 64, 64);
+        return new THREE.CanvasTexture(c);
+      }
+
+      const snowTexture = createSnowTexture();
+
+      // --- A. Ambient Falling Forest Snow Particles ---
+      const snowCount = 1400;
+      const snowGeo = new THREE.BufferGeometry();
+      const snowPositions = new Float32Array(snowCount * 3);
+      const snowVelocities = new Float32Array(snowCount * 3);
+      const snowPhases = new Float32Array(snowCount);
+
+      for (let i = 0; i < snowCount; i++) {
+        snowPositions[i * 3] = (Math.random() - 0.5) * 280;
+        snowPositions[i * 3 + 1] = (Math.random() - 0.5) * 180;
+        snowPositions[i * 3 + 2] = (Math.random() - 0.5) * 160;
+
+        snowVelocities[i * 3] = (Math.random() - 0.5) * 0.08;
+        snowVelocities[i * 3 + 1] = -(0.12 + Math.random() * 0.28);
+        snowVelocities[i * 3 + 2] = (Math.random() - 0.5) * 0.05;
+        snowPhases[i] = Math.random() * Math.PI * 2;
+      }
+
+      snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3));
+
+      const snowMat = new THREE.PointsMaterial({
+        size: 2.1,
+        map: snowTexture,
+        transparent: true,
+        opacity: 0.88,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        color: 0xe0f2fe
+      });
+
+      const snowSystem = new THREE.Points(snowGeo, snowMat);
+      scene.add(snowSystem);
+
+      // --- B. Interactive Cursor Snow Trail Particle Pool ---
+      const trailMax = 320;
+      const trailGeo = new THREE.BufferGeometry();
+      const trailPositions = new Float32Array(trailMax * 3);
+      const trailVelocities = [];
+      const trailLife = new Float32Array(trailMax);
+
+      for (let i = 0; i < trailMax; i++) {
+        trailPositions[i * 3] = 9999;
+        trailPositions[i * 3 + 1] = 9999;
+        trailPositions[i * 3 + 2] = 20;
+        trailVelocities.push({ x: 0, y: 0, z: 0 });
+        trailLife[i] = 0;
+      }
+
+      trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3));
+
+      const trailMat = new THREE.PointsMaterial({
+        size: 3.4,
+        map: snowTexture,
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        color: 0xa5f3fc
+      });
+
+      const trailSystem = new THREE.Points(trailGeo, trailMat);
+      scene.add(trailSystem);
+
+      let trailIndex = 0;
+      let mouseNDC = new THREE.Vector2(0, 0);
+      let lastWorldPos = null;
+
+      function screenToWorld(clientX, clientY) {
+        mouseNDC.x = (clientX / window.innerWidth) * 2 - 1;
+        mouseNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+        const vec = new THREE.Vector3(mouseNDC.x, mouseNDC.y, 0.5);
+        vec.unproject(camera);
+        const dir = vec.sub(camera.position).normalize();
+        const distance = (20 - camera.position.z) / dir.z;
+        return camera.position.clone().add(dir.multiplyScalar(distance));
+      }
+
+      function spawnSnowTrail(clientX, clientY) {
+        const worldPos = screenToWorld(clientX, clientY);
+        const dx = lastWorldPos ? worldPos.x - lastWorldPos.x : 0;
+        const dy = lastWorldPos ? worldPos.y - lastWorldPos.y : 0;
+        lastWorldPos = worldPos.clone();
+
+        // Spawn 3 sparkling snow particles per pointer move event
+        for (let k = 0; k < 3; k++) {
+          const idx = trailIndex % trailMax;
+          trailPositions[idx * 3] = worldPos.x + (Math.random() - 0.5) * 2.2;
+          trailPositions[idx * 3 + 1] = worldPos.y + (Math.random() - 0.5) * 2.2;
+          trailPositions[idx * 3 + 2] = 20 + (Math.random() - 0.5) * 6;
+
+          trailVelocities[idx] = {
+            x: dx * 0.12 + (Math.random() - 0.5) * 0.25,
+            y: dy * 0.12 - (0.08 + Math.random() * 0.18),
+            z: (Math.random() - 0.5) * 0.1
+          };
+          trailLife[idx] = 1.0;
+          trailIndex++;
+        }
+      }
+
+      window.addEventListener('pointermove', (e) => {
+        spawnSnowTrail(e.clientX, e.clientY);
+      }, { passive: true });
+
+      window.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches[0]) {
+          spawnSnowTrail(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // Expose snow intensity multiplier for scroll journey
+      window.snowIntensity = 1.0;
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const elapsed = clock.getElapsedTime();
+
+        // Update ambient snow
+        const posArr = snowGeo.attributes.position.array;
+        for (let i = 0; i < snowCount; i++) {
+          const i3 = i * 3;
+          posArr[i3] += Math.sin(elapsed * 0.8 + snowPhases[i]) * 0.06 + snowVelocities[i3];
+          posArr[i3 + 1] += snowVelocities[i3 + 1] * window.snowIntensity;
+
+          if (posArr[i3 + 1] < -90) {
+            posArr[i3 + 1] = 90;
+            posArr[i3] = (Math.random() - 0.5) * 280;
+          }
+        }
+        snowGeo.attributes.position.needsUpdate = true;
+
+        // Update cursor snow trail
+        const tArr = trailGeo.attributes.position.array;
+        for (let i = 0; i < trailMax; i++) {
+          if (trailLife[i] > 0) {
+            const i3 = i * 3;
+            tArr[i3] += trailVelocities[i].x;
+            tArr[i3 + 1] += trailVelocities[i].y;
+            tArr[i3 + 2] += trailVelocities[i].z;
+            trailLife[i] -= 0.018;
+            if (trailLife[i] <= 0) {
+              tArr[i3] = 9999;
+              tArr[i3 + 1] = 9999;
+            }
+          }
+        }
+        trailGeo.attributes.position.needsUpdate = true;
+
+        renderer.render(scene, camera);
+      }
+      animate();
+    })();
+
+    // =========================================================================
+    // 2. ONE-SHOT CONTINUOUS SCROLL JOURNEY (Campus -> Trail -> Deep Snow Forest)
+    // =========================================================================
+    gsap.registerPlugin(ScrollTrigger);
+
+    const layerHeroForest = document.getElementById('layer-hero-forest');
+    const layerCampus = document.getElementById('layer-campus');
+    const layerTrail = document.getElementById('layer-trail');
+    const layerDeepForest = document.getElementById('layer-deep-forest');
+    const progressBar = document.getElementById('journey-progress-bar');
+    const stageLabel = document.getElementById('journey-stage-label');
+
+    ScrollTrigger.create({
+      trigger: document.body,
+      start: 'top top',
+      end: 'bottom bottom',
+      scrub: 0.6,
+      onUpdate: (self) => {
+        const p = self.progress; // 0.0 -> 1.0 across entire page
+        if (progressBar) {
+          progressBar.style.height = `${Math.round(p * 100)}%`;
+        }
+
+        // Phase 1 (0.00 - 0.25): First Screen Forest -> Zooms into Kaohsiung RSSH Campus
+        if (p < 0.25) {
+          const t = p / 0.25;
+          layerHeroForest.style.opacity = `${1 - t * 0.85}`;
+          layerHeroForest.style.transform = `scale(${1 + t * 0.25})`;
+
+          layerCampus.style.opacity = `${t}`;
+          layerCampus.style.transform = `scale(${0.92 + t * 0.14})`;
+
+          layerTrail.style.opacity = '0';
+          layerDeepForest.style.opacity = '0';
+          window.snowIntensity = 1.0;
+          if (stageLabel) stageLabel.textContent = p < 0.1 ? '01 森林初雪' : '02 高雄 RSSH 校園';
+        }
+        // Phase 2 (0.25 - 0.58): Walking out of RSSH Campus into the Snowy Woodland Trail
+        else if (p < 0.58) {
+          const t = (p - 0.25) / 0.33;
+          layerHeroForest.style.opacity = '0';
+
+          // Campus zooms past camera & fades out
+          layerCampus.style.opacity = `${1 - t}`;
+          layerCampus.style.transform = `scale(${1.06 + t * 0.45})`;
+
+          // Forest trail trees emerge and part open as user walks forward
+          layerTrail.style.opacity = `${Math.sin(t * Math.PI) * 1.15}`;
+          layerTrail.style.transform = `scale(${0.95 + t * 0.35})`;
+
+          // Deep snowy forest begins fading in behind the trail
+          layerDeepForest.style.opacity = `${Math.max(0, (t - 0.45) / 0.55) * 0.65}`;
+          layerDeepForest.style.transform = `scale(${1.12 - t * 0.08})`;
+
+          window.snowIntensity = 1.0 + t * 0.5;
+          if (stageLabel) stageLabel.textContent = '03 步入霧淞林徑';
+        }
+        // Phase 3 (0.58 - 1.00): Arriving in the Deep Snow-Covered Forest Sanctuary
+        else {
+          const t = (p - 0.58) / 0.42;
+          layerHeroForest.style.opacity = '0';
+          layerCampus.style.opacity = '0';
+          layerTrail.style.opacity = `${Math.max(0, (1 - t * 1.6) * 0.5)}`;
+          layerTrail.style.transform = `scale(${1.3 + t * 0.3})`;
+
+          layerDeepForest.style.opacity = `${0.65 + t * 0.35}`;
+          layerDeepForest.style.transform = `scale(${1.04 - t * 0.04})`;
+
+          window.snowIntensity = 1.5 + t * 0.4;
+          if (stageLabel) stageLabel.textContent = '04 雪之林秘境';
+        }
+      }
+    });
+
+    // Subtle entrance animations for story cards
+    gsap.utils.toArray('.story-card').forEach((card) => {
+      gsap.from(card, {
+        y: 45,
+        opacity: 0,
+        duration: 0.9,
+        ease: 'power2.out',
+        scrollTrigger: {
+          trigger: card,
+          start: 'top 82%',
+          toggleActions: 'play none none reverse'
+        }
+      });
+    });
+
+    // =========================================================================
+    // 3. BOOKING MODAL CONTROLS
+    // =========================================================================
+    const modal = document.getElementById('booking-modal');
+    const formContainer = document.getElementById('booking-form-container');
+    const successBox = document.getElementById('booking-success');
+    const tourSelect = document.getElementById('tour-select');
+
+    function openBookingModal(selectedTour) {
+      if (selectedTour && tourSelect) {
+        tourSelect.value = selectedTour;
+      }
+      formContainer.classList.remove('hidden');
+      successBox.classList.add('hidden');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeBookingModal() {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleBookingSubmit(e) {
+      e.preventDefault();
+      formContainer.classList.add('hidden');
+      successBox.classList.remove('hidden');
+    }
+
+    // Close modal on backdrop click
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeBookingModal();
+    });
+  </script>
+</body>
+</html>
